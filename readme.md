@@ -1,32 +1,34 @@
-TERMUX-REMOTE
+# TERMUX-REMOTE
 
-Remote Assistance for Termux using SSH
+Remote assistance for Termux using an authorized, temporary SSH session.
 
-TERMUX-REMOTE is an SSH-based remote assistance project for Android devices running Termux.
+TERMUX-REMOTE is an SSH-based remote assistance project for Android devices running Termux. It provides a manually approved session with temporary SSH credentials and a private bearer token.
 
-It provides a manually started remote session with temporary SSH credentials.
+## Features
 
-Features
-
-- One-command setup
-- SSH-based connection
-- Manual session activation
-- Temporary authentication keys
+- One-command install
+- Simple `termux-remote` and `termux-controller` commands
+- Session status and stop commands
+- Manual session approval
+- Temporary SSH host and client keys
 - Interactive remote terminal
-- Session cleanup
+- Automatic and manual session cleanup
+- Host fingerprint verification
 - No root required
 - Android and Termux support
 
-Repository Structure
+## Repository Structure
 
+```text
 termux-remote/
 ├── remote.sh
 ├── controller.sh
 ├── install.sh
 ├── uninstall.sh
-└── README.md
+└── readme.md
+```
 
-Requirements
+## Requirements
 
 - Android device
 - Termux
@@ -34,68 +36,88 @@ Requirements
 - GitHub repository access
 - User permission on the remote device
 
-1. Remote Device Setup
+## Quick Install
 
-The remote device owner starts the session manually.
+Run this in Termux on either device:
 
-pkg update -y && pkg install -y curl
+```bash
+pkg update -y
+pkg install -y git
+git clone https://github.com/mskgamerz03-lgtm/termux-remote.git
+bash ~/termux-remote/install.sh
+```
 
-Run the remote setup script from the official repository after reviewing its contents.
+The installer creates these commands:
 
-The script prepares the SSH session and displays the temporary connection information.
+| Command | Purpose |
+|---|---|
+| `termux-remote` | Start a session |
+| `termux-remote status` | Check session status |
+| `termux-remote stop` | Stop a session |
+| `termux-controller --token "TOKEN"` | Connect from the controller |
 
-Keep Termux open while the session is active.
+## Remote Device Setup
 
-2. Controller Setup
+The remote device owner starts the session manually:
 
-On the controller device, install the required SSH package:
+```bash
+termux-remote
+```
 
-pkg update -y && pkg install -y openssh
+Type `YES` to confirm. The script creates temporary SSH credentials and opens a Pinggy TCP tunnel. Keep Termux open while the session is active.
 
-Run "controller.sh" from the repository.
+Share the displayed token **only** with the intended controller, preferably through a private channel.
 
-Enter the connection token provided by the remote device owner.
+## Controller Setup
 
-Verify the SSH host fingerprint before accepting the connection.
+Install Termux and run:
 
-3. Session Management
+```bash
+pkg update -y
+pkg install -y openssh
+termux-controller --token "YOUR_TOKEN"
+```
 
-Action| Description
-Start| Remote owner starts the session
-Connect| Controller connects using the token
-Disconnect| Controller exits the shell
-Stop| Remote owner stops the session
-Cleanup| Temporary session credentials are removed
+Alternatively, run `termux-controller` and enter the token when prompted.
 
-Security
+The controller verifies the SSH host fingerprint before opening the remote shell.
 
-- Remote sessions require manual activation.
+## Session Management
+
+| Action | Description |
+|---|---|
+| Start | Remote owner runs `termux-remote` |
+| Status | Remote owner runs `termux-remote status` |
+| Connect | Controller runs `termux-controller --token "TOKEN"` |
+| Disconnect | Controller exits with `Ctrl+D` |
+| Stop | Remote owner runs `termux-remote stop` |
+| Cleanup | Temporary credentials and session files are removed |
+
+## Security
+
+- Remote sessions require manual approval.
 - Authentication uses SSH keys.
 - Never publish connection tokens or private keys.
-- Verify host fingerprints.
-- Remote access is visible to the device owner.
-- Disconnect when assistance is complete.
-- Do not use this project to access devices without permission.
+- Verify host fingerprints before connecting.
+- The remote access owner should keep the Termux screen open and visible.
+- Disconnect and stop the session when assistance is complete.
+- Do not use this project to access devices without explicit permission.
 
-Limitations
+## Limitations
 
 - Internet connectivity is required.
-- Tunnel availability depends on the tunnel provider.
+- Tunnel availability depends on the Pinggy service.
 - Android background restrictions may interrupt sessions.
-- Full shell access is limited to the Termux application environment and its permissions.
+- Shell access is limited to the Termux application environment.
 
-Disclaimer
+## Disclaimer
 
 TERMUX-REMOTE is intended for authorized remote assistance, learning, and personal device administration.
 
 The remote device owner must understand and approve every remote session.
 
-Repository
+## Repository
 
 GitHub: https://github.com/mskgamerz03-lgtm/termux-remote
 
-Project: TERMUX-REMOTE
-
-Version: 1.0.0
-
-Platform: Android / Termux
+**Version:** 1.1.0

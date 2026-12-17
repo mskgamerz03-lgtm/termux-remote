@@ -7,4 +7,5 @@ if [[ -f "$BASE/session.pid" ]]; then
 fi
 rm -rf "$BASE"
 rm -rf "$HOME/.termux_remote_controller."*
+rm -f "$PREFIX/bin/termux-remote" "$PREFIX/bin/termux-controller"
 echo "TERMUX-REMOTE temporary session data removed. Repository files were left untouched."

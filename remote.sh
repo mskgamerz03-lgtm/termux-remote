@@ -2,18 +2,85 @@
 set -Eeuo pipefail
 
 # TERMUX-REMOTE: friend-side session launcher. Runs only while this script is open.
-REPO_VERSION="1.0.0"
+REPO_VERSION="1.1.0"
+BASE="$HOME/.termux-remote"
+
+print_banner() {
+  printf '\033[1;36m'
+  cat <<'EOF'
+  ╔══════════════════════════════════════╗
+  ║          TERMUX REMOTE               ║
+  ║      Authorized Remote Assistance    ║
+  ╚══════════════════════════════════════╝
+EOF
+  printf '\033[0m'
+}
+
+usage() {
+  cat <<EOF
+Usage: bash remote.sh [command]
+
+Commands:
+  start       Start a new temporary remote session (default)
+  status      Show whether a session is active
+  stop        Stop the active session and remove temporary credentials
+  -h, --help  Show this help
+EOF
+}
+
+session_status() {
+  if [[ -f "$BASE/session.pid" ]]; then
+    local sshd_pid tunnel_pid tmp
+    sshd_pid="$(cat "$BASE/session.pid" 2>/dev/null || true)"
+    tunnel_pid="$(cat "$BASE/tunnel.pid" 2>/dev/null || true)"
+    tmp="$(cat "$BASE/session.dir" 2>/dev/null || true)"
+    if [[ "$sshd_pid" =~ ^[0-9]+$ ]] && kill -0 "$sshd_pid" 2>/dev/null; then
+      echo "Status: ACTIVE"
+      [[ -n "$tunnel_pid" ]] && echo "Tunnel PID: $tunnel_pid"
+      echo "SSH PID: $sshd_pid"
+      [[ -n "$tmp" && -d "$tmp" ]] && echo "Session directory: $tmp"
+      return 0
+    fi
+  fi
+  echo "Status: INACTIVE"
+  return 1
+}
+
+session_stop() {
+  if [[ ! -f "$BASE/session.pid" ]]; then
+    echo "No active TERMUX-REMOTE session."
+    return 0
+  fi
+  local sshd_pid tunnel_pid tmp
+  sshd_pid="$(cat "$BASE/session.pid" 2>/dev/null || true)"
+  tunnel_pid="$(cat "$BASE/tunnel.pid" 2>/dev/null || true)"
+  tmp="$(cat "$BASE/session.dir" 2>/dev/null || true)"
+  [[ "$tunnel_pid" =~ ^[0-9]+$ ]] && kill "$tunnel_pid" 2>/dev/null || true
+  [[ "$sshd_pid" =~ ^[0-9]+$ ]] && kill "$sshd_pid" 2>/dev/null || true
+  rm -f "$BASE/session.pid" "$BASE/tunnel.pid" "$BASE/session.dir"
+  [[ -n "$tmp" && "$tmp" == "$BASE"/session.* ]] && rm -rf "$tmp"
+  echo "Session stopped. Temporary credentials revoked and removed."
+}
+
+case "${1:-start}" in
+  start) ;;
+  status) print_banner; session_status; exit $? ;;
+  stop) print_banner; session_stop; exit 0 ;;
+  -h|--help|help) print_banner; usage; exit 0 ;;
+  *) echo "Unknown command: $1"; usage; exit 2 ;;
+esac
+
 if [[ -z "${PREFIX:-}" || ! -x "$PREFIX/bin/sshd" ]]; then
   echo "ERROR: Open this script inside Termux."
   exit 1
 fi
 
 pkg install -y openssh openssl coreutils grep sed
-BASE="$HOME/.termux-remote"
 mkdir -p "$BASE"
 chmod 700 "$BASE"
 if [[ -f "$BASE/session.pid" ]] && kill -0 "$(cat "$BASE/session.pid" 2>/dev/null)" 2>/dev/null; then
-  echo "A TERMUX-REMOTE session is already running. Stop it first."
+  echo "A TERMUX-REMOTE session is already running."
+  echo "Run 'termux-remote status' or 'termux-remote stop' first."
   exit 1
 fi
 
@@ -37,7 +104,7 @@ cleanup() {
   [[ -n "$SSHD_PID" ]] && kill "$SSHD_PID" 2>/dev/null
   [[ -n "$TUNNEL_PID" ]] && wait "$TUNNEL_PID" 2>/dev/null
   [[ -n "$SSHD_PID" ]] && wait "$SSHD_PID" 2>/dev/null
-  rm -f "$BASE/session.pid"
+  rm -f "$BASE/session.pid" "$BASE/tunnel.pid" "$BASE/session.dir"
   rm -rf "$TMP"
   echo "Session stopped. Temporary keys and access files removed."
 }
@@ -45,7 +112,8 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-printf '\nTERMUX-REMOTE v%s — FRIEND DEVICE\n' "$REPO_VERSION"
+print_banner
+printf '\033[1mTERMUX-REMOTE v%s — FRIEND DEVICE\033[0m\n\n' "$REPO_VERSION"
 echo "This shares an interactive shell on THIS Termux device with the person you give the token to."
 read -r -p "Type YES to start a temporary session: " CONFIRM
 [[ "$CONFIRM" == "YES" ]] || { echo "Cancelled."; exit 0; }
@@ -87,6 +155,7 @@ echo "[2/4] Starting temporary SSH server on localhost:$PORT_LOCAL..."
   >"$SSHD_LOG" 2>&1 &
 SSHD_PID=$!
 echo "$SSHD_PID" > "$BASE/session.pid"
+printf '%s\n' "$TMP" > "$BASE/session.dir"
 sleep 2
 if ! kill -0 "$SSHD_PID" 2>/dev/null; then
   echo "ERROR: sshd failed to start:"; cat "$SSHD_LOG"; exit 1
@@ -100,6 +169,7 @@ ssh -p 443 -o BatchMode=yes -o ExitOnForwardFailure=yes \
   -R "0:127.0.0.1:$PORT_LOCAL" tcp@free.pinggy.io \
   </dev/null > >(tee "$LOG") 2>&1 &
 TUNNEL_PID=$!
+echo "$TUNNEL_PID" > "$BASE/tunnel.pid"
 
 HOST=""; PUBLIC_PORT=""
 for _ in $(seq 1 60); do
